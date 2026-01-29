@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import { response } from "express";
 dotenv.config();
 import { tavily } from "@tavily/core";
+import readline from 'node:readline/promises';
 
 const tvly = tavily({ apiKey: process.env.TAVILY_API_KEY });
 
@@ -16,17 +17,34 @@ const ToolCalling = async () => {
       role: "system",
       content: `You are a smart personal assistant who answer the asked questions.
           You have access to following tools:
-          1. webSearch({query:string})
+          1. webSearch({query:string})// use this tool to search the letest information from internet.
+          current date: ${new Date().toDateString()}
+          current time: ${new Date().toLocaleTimeString()}
           `,
     },
-    {
-      role: "user",
-      content: "when was Iphone 16 launched?",
-    },
+    // {
+    //   role: "user",
+    //   content: "when was Iphone 16 launched?",
+    // },
   ];
 
+  const rl = readline.createInterface({
+    input: process.stdin,//--> this for take user input from terminal
+    output: process.stdout,//--> this for show output in terminal
+  });
+
+
   try {
-    while (true) {
+    while(true){//---> this is the OUTER LOOP for continue the chat
+    const userInput = await rl.question("User: ");//--> take user input from terminal
+    //If user type Bye then break the loop
+    if(userInput.toLowerCase() === 'bye'){
+      console.log("Assistant: Goodbye!");
+      break;
+    }
+    message.push({ role: "user", content: userInput });
+
+      while (true) {
       ////---> this is the LOOP
 
       const response = await client.chat.completions.create({
@@ -66,7 +84,7 @@ const ToolCalling = async () => {
 
       if (!toolcalls) {
         //if no message is came for tool call
-        console.log(`Assistant: ${response.choices[0].message.content}`);
+        console.log(`Assistant: ${response.choices[0].message.content.replace(/\*\*/g, "")}`);//---> we show the final answer from LLM
         break; //--> we break the LOOP when it not need for tool calling.....
       }
 
@@ -87,6 +105,9 @@ const ToolCalling = async () => {
         }
       }
     }
+    }
+
+    rl.close();//---> After the chat is done we close the readline interface
 
     // console.log(response.choices[0].message.content);
     // console.log(JSON.stringify(response.choices[0].message, null, 2));
@@ -121,7 +142,7 @@ const ToolCalling = async () => {
 
     // console.log(Secondresponse.choices[0].message.content)
 
-    //** WE DOP NOT KNOW HOW MANY TIME LLM NEED TOOL CALLING SO WE DO LOOPING  */
+    //** WE DONT NOT KNOW HOW MANY TIME LLM NEED TOOL CALLING SO WE DO LOOPING  */
   } catch (error) {
     console.log(error);
   }
@@ -130,6 +151,7 @@ const ToolCalling = async () => {
 ToolCalling();
 
 const webSearch = async ({ query }) => {
+  console.log("calling with Search...")
   const response = await tvly.search(query);
 
   const finalresult = response.results.map((item) => item.content).join("\n\n"); //store as array of string mean-->finalresult:string[]
